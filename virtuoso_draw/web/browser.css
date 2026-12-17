@@ -1,0 +1,31 @@
+/* Design browser shared by the schematic and layout canvases (browser.js). Uses the page's colour tokens. */
+.design-browser { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 95%, transparent);
+  display: none; flex-direction: column; z-index: 20; }
+.design-browser.open { display: flex; }
+.design-browser header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px;
+  border-bottom: 1px solid var(--panel-line); }
+.design-browser input { flex: 1; min-width: 180px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--panel-line); border-radius: 6px; padding: 6px 10px; font: inherit; }
+.design-browser .chip { background: var(--panel); color: var(--muted); border: 1px solid var(--panel-line);
+  border-radius: 12px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.design-browser .chip[aria-pressed="true"] { color: var(--text); border-color: #4f9dff; }
+.design-browser .count { color: var(--muted); font-size: 12px; margin-left: auto; }
+.design-browser .cards { flex: 1; overflow-y: auto; padding: 14px; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); align-content: start; }
+.design-browser .card { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 8px; padding: 6px;
+  cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.design-browser .card:hover, .design-browser .card:focus { border-color: var(--muted); outline: none; }
+.design-browser .card.current { border-color: #4f9dff; }
+.design-browser .card svg { width: 100%; height: 96px; background: var(--bg); border-radius: 4px; display: block; }
+/* Long names (AMP_STAGE_..._DRAW) differ at the end: wrap at underscores, up to three lines. */
+.design-browser .name { font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; display: flex; align-items: flex-start;
+  gap: 6px; min-height: 3.2em; }
+.design-browser .name .text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere; min-width: 0; }
+.design-browser .name .dot { margin-top: 4px; }
+.design-browser .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.design-browser .dot.verified { background: var(--ok); }
+.design-browser .dot.problem { background: var(--err); }
+.design-browser .dot.ok { background: #4f9dff; }
+.design-browser .meta { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.design-browser .bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; }

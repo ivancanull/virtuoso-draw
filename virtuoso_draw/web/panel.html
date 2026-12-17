@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout Progress Panel</title>
+<style>
+  :root { --bg: #000000; --panel: #15171c; --panel-line: #2a2e37; --text: #e6e8ec; --muted: #8b93a1;
+          --ok: #3ccf4e; --warn: #e8b84a; --err: #ff5a5a; --accent: #4f9dff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+               font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--panel-line);
+           background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header select, header a { background: var(--bg); color: var(--text); border: 1px solid var(--panel-line);
+                            border-radius: 6px; padding: 4px 10px; font: inherit; text-decoration: none; }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 12px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  main { padding: 14px 16px 32px; display: grid; gap: 16px; }
+  #strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .card { flex: none; min-width: 190px; max-width: 260px; background: var(--panel); border: 1px solid var(--panel-line);
+          border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  .card:hover { border-color: var(--muted); }
+  .card.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .card .id { font-weight: 600; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .card .meaning { color: var(--muted); font-size: 12px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3;
+                   -webkit-box-orient: vertical; overflow: hidden; }
+  .badges { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .badge { display: inline-block; padding: 0 7px; border-radius: 9px; font-size: 11px; border: 1px solid var(--muted); color: var(--muted); }
+  .badge.ok { color: var(--ok); border-color: var(--ok); } .badge.warn { color: var(--warn); border-color: var(--warn); }
+  .badge.err { color: var(--err); border-color: var(--err); } .badge.accent { color: var(--accent); border-color: var(--accent); }
+  #views { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 900px) { #views { grid-template-columns: 1fr; } }
+  .pane { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 8px; padding: 10px; min-width: 0; }
+  .frame { width: 100%; aspect-ratio: 16 / 11; border: 1px solid var(--panel-line); border-radius: 4px; background: #000;
+           display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .frame iframe { width: 100%; height: 100%; border: 0; }
+  .frame img { width: 100%; height: 100%; object-fit: contain; }
+  .pane .foot { margin-top: 6px; font-size: 12px; }
+  #details { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 2px 8px 2px 0; vertical-align: top; }
+  td:first-child { color: var(--muted); white-space: nowrap; }
+  .pending { color: var(--muted); font-style: italic; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Layout progress</h1>
+  <select id="design" aria-label="Design"></select>
+  <span id="summary" class="muted"></span>
+  <span style="flex:1"></span>
+  <a id="open-canvas" href="#" target="_blank" rel="noopener">Open in canvas ↗</a>
+</header>
+<main>
+  <section>
+    <h2>Versions <span class="muted" id="count"></span></h2>
+    <div id="strip"></div>
+  </section>
+  <section id="views">
+    <div class="pane">
+      <h2>Drawing (vdraw data)</h2>
+      <div class="frame" id="drawing"></div>
+      <div class="foot muted" id="drawing-foot"></div>
+    </div>
+    <div class="pane">
+      <h2>Virtuoso capture (saved OA view)</h2>
+      <div class="frame" id="capture"></div>
+      <div class="foot muted" id="capture-foot"></div>
+    </div>
+  </section>
+  <section id="details">
+    <div class="pane"><h2>Version</h2><div id="version-info"></div></div>
+    <div class="pane"><h2>Extraction ownership (PEX / EMX)</h2><div class="pending">Not available yet: added with the completeness gate.</div></div>
+    <div class="pane"><h2>Parasitic budgets</h2><div class="pending">Not available yet: filled from the iteration records.</div></div>
+    <div class="pane"><h2>Sdd and stability</h2><div class="pending">Not available yet: filled after the first extracted simulation.</div></div>
+  </section>
+</main>
+<script>
+"use strict";
+const params = new URLSearchParams(location.search);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const q = (k, v) => `${k}=${encodeURIComponent(v)}`;
+let design = params.get("design"), selected = params.get("version"), data = null;
+
+function stateBadges(v) {
+  const out = [];
+  if (v.active) out.push(["active", "accent"]);
+  if (!v.frozen) out.push(["no frozen file", "warn"]);
+  const build = v.build;
+  if (!build) out.push(["not built", ""]);
+  else out.push([`build ${build.status}`, build.status === "verified" ? "ok" : build.status === "failed" ? "err" : "warn"]);
+  if (v.signoff) out.push([`signoff ${v.signoff}`, v.signoff === "pending" ? "" : /clean|correct|pass/i.test(v.signoff) ? "ok" : "warn"]);
+  return out.map(([t, c]) => `<span class="badge ${c}">${esc(t)}</span>`).join("");
+}
+
+function renderStrip() {
+  const entries = Object.entries(data.versions);
+  document.getElementById("count").textContent = `(${entries.length})`;
+  document.getElementById("strip").innerHTML = entries.map(([id, v]) =>
+    `<div class="card${id === selected ? " sel" : ""}" data-id="${esc(id)}">
+       <div class="id">${esc(id)}</div><div class="meaning">${esc(v.meaning)}</div>
+       <div class="badges">${stateBadges(v)}</div></div>`).join("");
+  for (const card of document.querySelectorAll(".card")) card.onclick = () => select(card.dataset.id);
+}
+
+function renderSelected() {
+  const v = data.versions[selected];
+  const drawing = document.getElementById("drawing"), capture = document.getElementById("capture");
+  const canvasUrl = `/layout.html?${q("design", design)}` + (v.frozen ? `&${q("version", selected)}` : "");
+  document.getElementById("open-canvas").href = canvasUrl;
+  if (v.frozen || v.active) {
+    drawing.innerHTML = `<iframe title="drawing" src="${canvasUrl}&static=1&panel=0&readback=0"></iframe>`;
+    document.getElementById("drawing-foot").innerHTML = v.frozen
+      ? `versions/${esc(selected)}.layout.json` : "layout.json (active, not frozen yet)";
+  } else {
+    drawing.innerHTML = `<span class="pending">No layout file for this version.</span>`;
+    document.getElementById("drawing-foot").textContent = "";
+  }
+  const build = v.build;
+  if (build && build.image) {
+    capture.innerHTML = `<img alt="Virtuoso capture" src="/api/build-image?${q("design", design)}&${q("at", build.at)}">`;
+    document.getElementById("capture-foot").innerHTML = `${esc(build.view)} · build ${esc(build.at)} · ${esc(build.status)}`;
+  } else {
+    capture.innerHTML = `<span class="pending">Not built: no saved view to capture.</span>`;
+    document.getElementById("capture-foot").textContent = "";
+  }
+  const rows = [["view", v.view], ["meaning", v.meaning], ["status", v.status], ["signoff", v.signoff],
+                ["values", v.values && Object.entries(v.values).map(([k, x]) => `${k} ${x}`).join(", ")],
+                ["data sha256", v.data_sha256 && v.data_sha256.slice(0, 16) + "…"]].filter(([, x]) => x);
+  document.getElementById("version-info").innerHTML =
+    `<table>${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td></tr>`).join("")}</table>`;
+}
+
+function select(id) {
+  selected = id;
+  const url = new URL(location.href); url.searchParams.set("design", design); url.searchParams.set("version", id);
+  history.replaceState(null, "", url);
+  renderStrip(); renderSelected();
+}
+
+async function start() {
+  const names = (await (await fetch("/api/layouts", { cache: "no-store" })).json()).layouts || [];
+  if (!design) design = names[0];
+  const box = document.getElementById("design");
+  box.innerHTML = names.map((n) => `<option${n === design ? " selected" : ""}>${esc(n)}</option>`).join("");
+  box.onchange = () => { location.search = `?${q("design", box.value)}`; };
+  data = await (await fetch(`/api/layout-versions?${q("design", design)}`, { cache: "no-store" })).json();
+  const ids = Object.keys(data.versions || {});
+  document.getElementById("summary").textContent = data.error ? data.error
+    : `${ids.length} layout versions · active view ${data.active_view || "—"}`;
+  if (!ids.length) { document.getElementById("strip").innerHTML = `<span class="pending">No versions.json layouts.</span>`; return; }
+  if (!ids.includes(selected)) selected = ids.find((i) => data.versions[i].active) || ids[ids.length - 1];
+  renderStrip(); renderSelected();
+}
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+{
+  "geometry": {
+    "bbox": [
+      [
+        -0.1875,
+        -0.0625
+      ],
+      [
+        0.0234375,
+        0.0625
+      ]
+    ],
+    "labels": [],
+    "pins": [
+      {
+        "terminal": "ipin",
+        "center": [
+          0,
+          0
+        ],
+        "direction": "input",
+        "bbox": [
+          [
+            -0.0234375,
+            -0.0234375
+          ],
+          [
+            0.0234375,
+            0.0234375
+          ]
+        ],
+        "pin_count": 1
+      }
+    ],
+    "shapes": [
+      {
+        "type": "polygon",
+        "layer": "pin",
+        "purpose": "drawing",
+        "points": [
+          [
+            -0.1875,
+            0.0625
+          ],
+          [
+            -0.0625,
+            0.0625
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            -0.0625,
+            -0.0625
+          ],
+          [
+            -0.1875,
+            -0.0625
+          ]
+        ]
+      },
+      {
+        "type": "rect",
+        "layer": "pin",
+        "purpose": "drawing",
+        "bbox": [
+          [
+            -0.0234375,
+            -0.0234375
+          ],
+          [
+            0.0234375,
+            0.0234375
+          ]
+        ]
+      },
+      {
+        "type": "rect",
+        "layer": "instance",
+        "purpose": "drawing",
+        "bbox": [
+          [
+            -0.1875,
+            -0.0625
+          ],
+          [
+            0,
+            0.0625
+          ]
+        ]
+      }
+    ],
+    "text_displays": []
+  },
+  "source": {
+    "library": "basic",
+    "cell": "ipin",
+    "view": "symbol"
+  },
+  "note": "self-drawn demo symbol (virtuoso-draw), not exported from Virtuoso"
+}

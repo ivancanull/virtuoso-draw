@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtuoso Draw Layout</title>
+<style>
+  :root {
+    --bg: #000000; --panel: #15171c; --panel-line: #2a2e37; --text: #e6e8ee; --muted: #9aa1ad;
+    --grid: #1c2028; --axis: #2f3644; --readback: #ffffff; --hover: #ffee00;
+    --ok: #3ccf4e; --warn: #e8b84a; --err: #ff5a5a; --note: #ff9f1a; --instance: #ff4646;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #app { display: flex; height: 100%; }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #board { width: 100%; height: 100%; display: block; user-select: none; touch-action: none; cursor: crosshair; }
+  #board.panning { cursor: grabbing; }
+  #toolbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  #toolbar > * { pointer-events: auto; }
+  #toolbar button, #toolbar select { background: var(--panel); color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  #toolbar button:hover { border-color: var(--muted); }
+  #toolbar button[aria-pressed="true"] { border-color: #4f9dff; color: #4f9dff; }
+  #statusbar { position: absolute; left: 10px; bottom: 10px; color: var(--muted); font-size: 12px;
+    background: #000000b0; padding: 3px 8px; border-radius: 4px; pointer-events: none;
+    font-variant-numeric: tabular-nums; }
+  #scalebar { position: absolute; right: 16px; bottom: 14px; color: var(--muted); font-size: 11px; text-align: center;
+    pointer-events: none; }
+  #scalebar div { height: 6px; border: 1px solid var(--muted); border-top: none; margin-bottom: 2px; }
+  #panel { width: 340px; flex: none; background: var(--panel); border-left: 1px solid var(--panel-line);
+    overflow-y: auto; padding: 14px 16px; }
+  h1 { font-size: 15px; margin: 0 0 2px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 6px; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid; }
+  .ok { color: var(--ok); border-color: var(--ok); } .warn { color: var(--warn); border-color: var(--warn); }
+  .err { color: var(--err); border-color: var(--err); }
+  .layer { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+  .layer input { margin: 0; cursor: pointer; }
+  .layer .vs { display: flex; gap: 6px; flex: none; }
+  .lsw-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+  .lsw-head button { background: var(--bg); color: var(--text); border: 1px solid var(--panel-line); border-radius: 4px;
+    font: inherit; padding: 1px 6px; cursor: pointer; }
+  .lsw-head .cols { margin-left: auto; display: flex; gap: 10px; padding-right: 2px; }
+  .layer .sw { width: 22px; height: 12px; border: 1.5px solid; border-radius: 2px; flex: none; }
+  .layer.off { opacity: .4; }
+  .layer .n { margin-left: auto; color: var(--muted); font-size: 12px; }
+  ul { margin: 4px 0; padding-left: 18px; } li { margin: 3px 0; }
+  code, .mono { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #hover { min-height: 60px; white-space: pre-wrap; }
+  #board.commenting { cursor: cell; }
+  .comment { border: 1px solid var(--panel-line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; cursor: pointer; }
+  .comment.open { border-left: 3px solid var(--note); }
+  .comment.resolved { opacity: .6; }
+  .comment .row { margin-top: 4px; }
+  .comment button { background: var(--bg); color: var(--text); border: 1px solid var(--panel-line); border-radius: 4px; font: inherit; cursor: pointer; }
+  body.no-panel #panel, body.no-panel #toolbar, body.no-panel #statusbar { display: none; }
+  @media (max-width: 760px) { #app { flex-direction: column; } #panel { width: 100%; height: 45%; border-left: none;
+    border-top: 1px solid var(--panel-line); } }
+</style>
+<link rel="stylesheet" href="browser.css">
+<link rel="stylesheet" href="sketch.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="board" aria-label="Layout"></canvas>
+    <div id="toolbar">
+      <a href="/" style="color:var(--text);background:var(--panel);border:1px solid var(--panel-line);border-radius:6px;padding:5px 10px;text-decoration:none">Home</a>
+      <button id="prev" title="Previous design ([)">‹</button>
+      <button id="design-button" title="Browse designs (o or /)">…</button>
+      <button id="next" title="Next design (])">›</button>
+      <button id="fit" title="Fit (f)">Fit</button>
+      <button id="toggle-grid" aria-pressed="true" title="Grid (g)">Grid</button>
+      <button id="toggle-readback" aria-pressed="true" title="Overlay what Virtuoso saved (r)">Virtuoso readback</button>
+      <button id="toggle-hier" aria-pressed="true" title="Show instance contents (Shift+F) / top level only (Ctrl+F)">Hierarchy: all</button>
+      <button id="comment-mode" aria-pressed="false" title="Comment: click a spot or drag a box, then type (c; Esc to stop)">Comment</button>
+      <button id="sketch-mode" aria-pressed="false" title="Draw guidance over the layout, then attach an instruction">Sketch</button>
+    </div>
+    <div id="statusbar">x — y —</div>
+    <div id="scalebar"><div id="scale-line"></div><span id="scale-text"></span></div>
+  </div>
+  <aside id="panel">
+    <h1 id="title">Layout</h1>
+    <div class="muted" id="subtitle"></div>
+    <h2>Review comments <span id="comments-count" class="muted"></span></h2><div id="comments"></div>
+    <h2>Check</h2><div id="check"></div>
+    <h2>Checkpoints</h2><select id="checkpoint"><option value="">Live drawing</option></select><p id="checkpoint-note"></p><h2>Build in Virtuoso</h2><div id="build"></div>
+    <h2>Route</h2><div id="route"></div>
+    <h2>Layers</h2><div id="layers"></div>
+    <h2>Under the cursor</h2><div id="hover" class="mono muted">Hover a shape.</div>
+  </aside>
+</div>
+<script src="browser.js"></script>
+<script src="sketch.js"></script>
+<script>
+"use strict";
+// Layer colours: [layout.colors] in vdraw.toml wins; otherwise a fixed palette in order of first use.
+const PALETTE = ["#4f9dff", "#ff5a8a", "#3ccf4e", "#e8b84a", "#b07cff", "#2ad1c9", "#ff8a3c", "#d6e04a", "#ff4646", "#8fa3ff"];
+const NS = "http://www.w3.org/2000/svg";
+const board = document.getElementById("board"), ctx = board.getContext("2d");
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const params = new URLSearchParams(location.search);
+let design = params.get("design");
+const STATIC = params.get("static") === "1";  // pictures: no live updates, so a headless browser can finish
+if (params.get("panel") === "0") document.body.classList.add("no-panel");  // figures: the drawing only
+let layerSel = {}, topOnly = params.get("depth") === "0"; // Virtuoso LSW "selectable"; Ctrl+F stops at the top level
+let snap = null, view = null, layerOn = {}, showGrid = true, showReadback = params.get("readback") !== "0", colors = {};
+// ?only=M1,M3,V2 shows just those layers (pictures of one connection); everything else starts hidden.
+const ONLY = (params.get("only") || "").split(",").filter(Boolean);
+
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
+const fmt = (v) => (Math.round(v * 1000) / 1000).toString();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = (b) => [[Math.min(b[0][0], b[1][0]), Math.min(b[0][1], b[1][1])], [Math.max(b[0][0], b[1][0]), Math.max(b[0][1], b[1][1])]];
+
+// A Manhattan path's outline: the centre line offset by half the width on each side, corners mitered,
+// ends flush ("truncate") or extended by half the width ("extend"). Same shape Virtuoso draws.
+function pathOutline(points, width, end) {
+  const h = width / 2, n = points.length, dir = [], normal = [];
+  for (let i = 0; i + 1 < n; i++) {
+    const dx = points[i + 1][0] - points[i][0], dy = points[i + 1][1] - points[i][1], len = Math.hypot(dx, dy) || 1;
+    dir.push([dx / len, dy / len]); normal.push([-dy / len, dx / len]);
+  }
+  const ext = end === "extend" ? h : 0;
+  const side = (sign) => points.map((p, i) => {
+    if (i === 0) return [p[0] + sign * h * normal[0][0] - ext * dir[0][0], p[1] + sign * h * normal[0][1] - ext * dir[0][1]];
+    if (i === n - 1) { const k = n - 2; return [p[0] + sign * h * normal[k][0] + ext * dir[k][0], p[1] + sign * h * normal[k][1] + ext * dir[k][1]]; }
+    return [p[0] + sign * h * (normal[i - 1][0] + normal[i][0]), p[1] + sign * h * (normal[i - 1][1] + normal[i][1])];
+  });
+  return [...side(1), ...side(-1).reverse()];
+}
+function polyBox(poly) {
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+}
+function segmentBoxes(points, width, end) { // for hit tests: one box per segment, corners and extended ends included
+  const h = width / 2;
+  return points.slice(1).map((b, i) => {
+    const a = points[i], horizontal = a[1] === b[1], axis = horizontal ? 0 : 1;
+    const lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    let gLo = i > 0 || end === "extend" ? h : 0, gHi = i < points.length - 2 || end === "extend" ? h : 0;
+    if (a[axis] > b[axis]) [gLo, gHi] = [gHi, gLo];
+    lo[axis] -= gLo; hi[axis] += gHi; lo[1 - axis] -= h; hi[1 - axis] += h;
+    return [lo, hi];
+  });
+}
+function pathItem(p, extra) {
+  const points = p.points.map((q) => [+q[0], +q[1]]), end = p.end || "truncate", poly = pathOutline(points, +p.width, end);
+  return { kind: "path", layer: p.layer, purpose: p.purpose || "drawing", width: +p.width, end, points, poly,
+           box: polyBox(poly), boxes: segmentBoxes(points, +p.width, end), ...extra };
+}
+function shapes(full = !topOnly) {
+  const routing = (snap && snap.layout.routing) || {};
+  const instances = (snap && snap.instances) || [];
+  return [
+    // Top level only (Ctrl+F): each instance as its outline, listed first so top-level shapes over it win the hover.
+    ...(full ? [] : instances.filter((inst) => inst.bbox).map((inst) => ({ kind: "instbox", inst, id: inst.name,
+      layer: "instance", purpose: "boundary", box: norm(inst.bbox) }))),
+    ...(routing.rects || []).map((r) => ({ kind: "rect", id: r.id, layer: r.layer, purpose: r.purpose || "drawing",
+                                           net: r.net, box: norm(r.box) })),
+    ...(routing.paths || []).filter((p) => Array.isArray(p.points) && p.points.every(Array.isArray) && p.points.length > 1)
+      .map((p) => pathItem(p, { id: p.id, net: p.net, routed: p.routed })),
+    // PCell instances: every shape of the evaluated device (from the layout inventory), in its layer colour.
+    ...(full ? instances : []).flatMap((inst) => inst.layers.flatMap((g) => g.shapes.map((sh) => sh.box
+      ? { kind: "inst", inst, id: inst.name, layer: g.layer, purpose: g.purpose, box: norm(sh.box) }
+      : { kind: "inst", inst, id: inst.name, layer: g.layer, purpose: g.purpose, poly: sh.points, box: polyBox(sh.points) }))),
+    // Top-level pins (ports): a box on their layer, named on the canvas.
+    ...((snap && snap.layout.pins) || []).filter((p) => Array.isArray(p.box))
+      .map((p) => ({ kind: "pin", id: p.net, net: p.net, layer: p.layer, purpose: "pin", box: norm(p.box), direction: p.direction })),
+    // A via (geometry computed by the server from the technology): its two metal boxes, then its cuts on top.
+    ...((snap && snap.vias) || []).flatMap((v) => [
+      ...v.layers.map((m) => ({ kind: "via", via: v, id: v.id, net: v.net, layer: m.layer, purpose: "drawing", box: norm(m.box) })),
+      ...v.cuts.map((c) => ({ kind: "cut", via: v, id: v.id, net: v.net, layer: v.cut_layer, purpose: "drawing", box: norm(c) })),
+    ]),
+  ];
+}
+function readbackShapes() {
+  const rb = (snap && snap.readback) || {};
+  return [...(rb.rects || []).map((r) => ({ kind: "rect", layer: r.layer, purpose: r.purpose, box: norm(r.box) })),
+          ...(rb.paths || []).map((p) => pathItem(p, {})),
+          ...(rb.vias || []).map((v) => ({ kind: "rect", layer: "", purpose: "", box: norm(v.bbox) }))];
+}
+let configColors = {};
+function colorOf(layer) {
+  if (!colors[layer]) colors[layer] = configColors[layer] || PALETTE[Object.keys(colors).length % PALETTE.length];
+  return colors[layer];
+}
+function bounds() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of [...(scene ? scene.items : shapes()), ...(showReadback ? readbackShapes() : [])]) {
+    x0 = Math.min(x0, s.box[0][0]); y0 = Math.min(y0, s.box[0][1]); x1 = Math.max(x1, s.box[1][0]); y1 = Math.max(y1, s.box[1][1]);
+  }
+  return x0 === Infinity ? [[-5, -5], [5, 5]] : [[x0, y0], [x1, y1]];
+}
+// ?region=x0,y0,x1,y1 (um) frames that area instead of the whole layout (zoomed views and pictures).
+const REGION = (params.get("region") || "").split(",").map(Number);
+function fit() {
+  const given = REGION.length === 4 && REGION.every(Number.isFinite);
+  const [[x0, y0], [x1, y1]] = given ? [[REGION[0], REGION[1]], [REGION[2], REGION[3]]] : bounds();
+  const w = Math.max(x1 - x0, 1e-3), h = Math.max(y1 - y0, 1e-3), m = given ? 0.02 : 0.25;
+  const rect = board.getBoundingClientRect(), scale = Math.min(rect.width / (w * (1 + 2 * m)), rect.height / (h * (1 + 2 * m)));
+  view = { scale, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  render();
+}
+// Screen <-> layout (um, y up).
+function toScreen(x, y) { const r = board.getBoundingClientRect();
+  return [r.width / 2 + (x - view.cx) * view.scale, r.height / 2 - (y - view.cy) * view.scale]; }
+function toLayout(sx, sy) { const r = board.getBoundingClientRect();
+  return [view.cx + (sx - r.width / 2) / view.scale, view.cy - (sy - r.height / 2) / view.scale]; }
+
+function niceStep(minPx) { // a 1-2-5 step in um that is at least minPx on screen
+  const raw = minPx / view.scale, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1, 2, 5, 10].map((k) => k * p).find((s) => s >= raw);
+}
+
+// The layout is drawn on one canvas: per layer, every visible rectangle goes into one path that is filled and
+// stroked once, and shapes outside the window are skipped. Pan and zoom redraw from arrays built at load;
+// hover finds the shape through a coarse grid index instead of one listener per shape.
+let scene = null;
+function hatch(color) { // Virtuoso-like diagonal stipple, fixed in screen pixels
+  const tile = document.createElement("canvas"); tile.width = tile.height = 8;
+  const t = tile.getContext("2d");
+  t.fillStyle = color; t.globalAlpha = 0.12; t.fillRect(0, 0, 8, 8);
+  t.globalAlpha = 0.55; t.strokeStyle = color; t.lineWidth = 1.4;
+  t.beginPath(); t.moveTo(-1, 9); t.lineTo(9, -1); t.moveTo(-1, 1); t.lineTo(1, -1); t.moveTo(7, 9); t.lineTo(9, 7); t.stroke();
+  return ctx.createPattern(tile, "repeat");
+}
+function buildScene() {
+  const items = shapes(), layers = {};
+  items.forEach((s, i) => { if (s.kind !== "instbox") (layers[s.layer] = layers[s.layer] || []).push(i); });
+  const fills = Object.fromEntries(Object.keys(layers).map((l) => [l, hatch(colorOf(l))]));
+  // Grid index: about 64 x 64 cells over the layout; each shape listed in every cell it overlaps.
+  const [[x0, y0], [x1, y1]] = items.length ? bounds() : [[0, 0], [1, 1]];
+  const n = 64, cw = Math.max((x1 - x0) / n, 1e-9), ch = Math.max((y1 - y0) / n, 1e-9), cells = new Map();
+  const cell = (x, y) => [Math.min(n - 1, Math.max(0, Math.floor((x - x0) / cw))), Math.min(n - 1, Math.max(0, Math.floor((y - y0) / ch)))];
+  items.forEach((s, i) => {
+    const [a, b] = cell(s.box[0][0], s.box[0][1]), [c, d] = cell(s.box[1][0], s.box[1][1]);
+    for (let u = a; u <= c; u++) for (let v = b; v <= d; v++) { const k = u * n + v; (cells.get(k) || cells.set(k, []).get(k)).push(i); }
+  });
+  scene = { items, layers, fills, readback: readbackShapes(), lit: -1,
+            pick(x, y) { // topmost visible shape under (x, y) um, or -1
+              if (x < x0 || x > x1 || y < y0 || y > y1) return -1;
+              const [u, v] = cell(x, y);
+              let best = -1;
+              const inside = (b) => x >= b[0][0] && x <= b[1][0] && y >= b[0][1] && y <= b[1][1];
+              for (const i of cells.get(u * n + v) || []) {
+                const item = items[i];
+                if (layerOn[item.layer] !== false && layerSel[item.layer] !== false && inside(item.box)
+                    && (item.kind !== "path" || item.boxes.some(inside))) best = Math.max(best, i);
+              }
+              return best;
+            } };
+}
+// Large layouts: the shapes are drawn once into an off-screen bitmap; while panning or zooming each frame only
+// moves or scales that bitmap, and a sharp redraw follows when the motion stops. Small ones redraw every frame.
+const LIVE_LIMIT = 3000;
+const cache = { canvas: document.createElement("canvas"), view: null };
+function drawShapes(c, w, h, s, ox, oy) {
+  const rectPath = (b) => { // screen rectangle, at least 1 px; skipped when outside the window
+    const ax = ox + b[0][0] * s, bx = ox + b[1][0] * s, ay = oy - b[1][1] * s, by = oy - b[0][1] * s;
+    if (bx < -2 || ax > w + 2 || by < -2 || ay > h + 2) return;
+    c.rect(ax, ay, Math.max(bx - ax, 1), Math.max(by - ay, 1));
+  };
+  const shapePath = (item) => { // a rect, a via cut (box with a cross, as Virtuoso draws cuts), or a path's outline
+    if (item.kind === "cut") {
+      const b = item.box, ax = ox + b[0][0] * s, bx = ox + b[1][0] * s, ay = oy - b[1][1] * s, by = oy - b[0][1] * s;
+      if (bx < -2 || ax > w + 2 || by < -2 || ay > h + 2) return;
+      c.rect(ax, ay, Math.max(bx - ax, 1), Math.max(by - ay, 1));
+      c.moveTo(ax, ay); c.lineTo(bx, by); c.moveTo(bx, ay); c.lineTo(ax, by);
+      return;
+    }
+    if (!item.poly) { rectPath(item.box); return; }
+    const b = item.box;
+    if (ox + b[1][0] * s < -2 || ox + b[0][0] * s > w + 2 || oy - b[0][1] * s < -2 || oy - b[1][1] * s > h + 2) return;
+    item.poly.forEach((p, i) => (i ? c.lineTo : c.moveTo).call(c, ox + p[0] * s, oy - p[1] * s));
+    c.closePath();
+  };
+  c.lineWidth = 1.5;
+  for (const [layer, indices] of Object.entries(scene.layers)) {
+    if (layerOn[layer] === false) continue;
+    c.beginPath();
+    for (const i of indices) shapePath(scene.items[i]);
+    c.fillStyle = scene.fills[layer]; c.fill();
+    c.strokeStyle = colorOf(layer); c.stroke();
+  }
+  if (topOnly) { // instance outlines, named, as Virtuoso draws a cell it does not descend into
+    c.beginPath();
+    for (const item of scene.items) if (item.kind === "instbox") rectPath(item.box);
+    c.lineWidth = 1.5; c.strokeStyle = css("--instance"); c.stroke();
+    c.font = "11px ui-monospace, monospace"; c.textAlign = "left"; c.textBaseline = "top"; c.fillStyle = css("--instance");
+    for (const item of scene.items) if (item.kind === "instbox") {
+      const b = item.box, ax = ox + b[0][0] * s, ay = oy - b[1][1] * s, wpx = (b[1][0] - b[0][0]) * s;
+      if (wpx > 40) c.fillText(`${item.inst.name}  ${(item.inst.master || "").split("/")[1] || ""}`, ax + 3, ay + 3);
+    }
+  }
+  if (showReadback && scene.readback.length) {
+    c.beginPath();
+    for (const b of scene.readback) if (layerOn[b.layer] !== false) shapePath(b);
+    c.setLineDash([5, 4]); c.lineWidth = 1; c.strokeStyle = css("--readback"); c.stroke(); c.setLineDash([]);
+  }
+  return shapePath;
+}
+function render(quick = false) {
+  if (!scene || !view) return;
+  const r = board.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (board.width !== Math.round(r.width * dpr) || board.height !== Math.round(r.height * dpr)) {
+    board.width = Math.round(r.width * dpr); board.height = Math.round(r.height * dpr); cache.view = null;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = css("--bg"); ctx.fillRect(0, 0, r.width, r.height);
+  const s = view.scale, ox = r.width / 2 - view.cx * s, oy = r.height / 2 + view.cy * s;
+  if (showGrid) {
+    const step = niceStep(28), [lx0, ly1] = toLayout(0, 0), [lx1, ly0] = toLayout(r.width, r.height);
+    for (const axis of [false, true]) {
+      ctx.beginPath();
+      for (let x = Math.ceil(lx0 / step) * step; x <= lx1; x += step) if ((Math.abs(x) < step / 2) === axis) {
+        const sx = Math.round(ox + x * s) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, r.height); }
+      for (let y = Math.ceil(ly0 / step) * step; y <= ly1; y += step) if ((Math.abs(y) < step / 2) === axis) {
+        const sy = Math.round(oy - y * s) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(r.width, sy); }
+      ctx.strokeStyle = css(axis ? "--axis" : "--grid"); ctx.lineWidth = 1; ctx.stroke();
+    }
+  }
+  const bar = niceStep(80);
+  document.getElementById("scale-line").style.width = `${bar * s}px`;
+  document.getElementById("scale-text").textContent = `${fmt(bar)} µm`;
+  let rectPath;
+  if (scene.items.length <= LIVE_LIMIT) {
+    rectPath = drawShapes(ctx, r.width, r.height, s, ox, oy);
+  } else {
+    if (!quick || !cache.view) { // sharp: redraw the bitmap at this view
+      cache.canvas.width = board.width; cache.canvas.height = board.height;
+      const c = cache.canvas.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawShapes(c, r.width, r.height, s, ox, oy);
+      cache.view = { s, ox, oy };
+    }
+    const k = s / cache.view.s; // the bitmap moved and scaled to this view
+    ctx.drawImage(cache.canvas, ox - cache.view.ox * k, oy - cache.view.oy * k, r.width * k, r.height * k);
+    rectPath = (item) => {
+      if (item.poly) { item.poly.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, ox + p[0] * s, oy - p[1] * s)); ctx.closePath(); return; }
+      const b = item.box, ax = ox + b[0][0] * s, bx = ox + b[1][0] * s, ay = oy - b[1][1] * s, by = oy - b[0][1] * s;
+      ctx.rect(ax, ay, Math.max(bx - ax, 1), Math.max(by - ay, 1)); };
+  }
+  // Connections not routed yet: dashed flight lines between their ends (amber), stale or broken ones red.
+  for (const c of (snap.connections || [])) {
+    if (c.state === "routed" || !c.ends[0] || !c.ends[1]) continue;
+    ctx.beginPath(); ctx.moveTo(ox + c.ends[0][0] * s, oy - c.ends[0][1] * s); ctx.lineTo(ox + c.ends[1][0] * s, oy - c.ends[1][1] * s);
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = c.state === "unrouted" ? css("--warn") : css("--err");
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.font = "12px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const l of ((snap.layout && snap.layout.labels) || [])) if (layerOn[l.layer] !== false) {  // plain text labels
+    ctx.fillStyle = colorOf(l.layer); ctx.fillText(l.text, ox + l.xy[0] * s, oy - l.xy[1] * s);
+  }
+  ctx.fillStyle = css("--text");
+  for (const item of scene.items) if (item.kind === "pin" && layerOn[item.layer] !== false) {
+    const [[x0, y0], [x1, y1]] = item.box;
+    ctx.fillStyle = css("--text"); ctx.fillText(item.net, ox + (x0 + x1) / 2 * s, oy - y1 * s - 9);
+  }
+  drawComments(s, ox, oy);
+  if (scene.lit >= 0) {
+    ctx.beginPath(); rectPath(scene.items[scene.lit]);
+    ctx.lineWidth = 2; ctx.strokeStyle = css("--hover"); ctx.stroke();
+  }
+  board.dataset.drawn = String(scene.items.length); // for tests and benchmarks
+}
+let queued = false, settle = null; // at most one redraw per frame; a sharp one once the motion stops
+function draw(quick = false) {
+  if (!quick) cache.view = null;
+  if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(quick); }); }
+  if (quick) { clearTimeout(settle); settle = setTimeout(() => { cache.view = null; render(); }, 120); }
+}
+function showHover(s) {
+  const [[x0, y0], [x1, y1]] = s.box;
+  if (s.kind === "via" || s.kind === "cut") {
+    const v = s.via, [[a, b], [c, d]] = v.bbox;
+    document.getElementById("hover").textContent =
+      `via ${v.id}  (${v.def})\nnet     ${v.net || "—"}\ncentre  (${fmt(v.xy[0])}, ${fmt(v.xy[1])}) µm\n` +
+      `cuts    ${v.rows} × ${v.cols} on ${v.cut_layer}\nmetals  ${v.layers.map((m) => m.layer).join(" + ")}\n` +
+      `box     (${fmt(a)}, ${fmt(b)}) – (${fmt(c)}, ${fmt(d)}) µm\nhere    ${s.kind === "cut" ? "a cut" : s.layer + " enclosure"}`;
+    return;
+  }
+  if (s.kind === "inst" || s.kind === "instbox") {
+    const i = s.inst, [[a, b], [c, d]] = i.bbox || [[0, 0], [0, 0]];
+    document.getElementById("hover").textContent =
+      `instance ${i.name}  (${i.master})\nat      (${fmt(i.placement.xy[0])}, ${fmt(i.placement.xy[1])}) ${i.placement.orientation || "R0"}\n` +
+      `terms   ${Object.entries(i.terms).map(([t, n]) => `${t}=${n}`).join("  ")}\nbox     (${fmt(a)}, ${fmt(b)}) – (${fmt(c)}, ${fmt(d)}) µm\n` +
+      (s.kind === "instbox" ? "here    top level only (Shift+F shows its contents)" : `here    ${s.layer} ${s.purpose}`);
+    return;
+  }
+  if (s.kind === "pin") {
+    document.getElementById("hover").textContent =
+      `pin ${s.net}  (${s.direction || "—"})\nlayer   ${s.layer}\nbox     (${fmt(x0)}, ${fmt(y0)}) – (${fmt(x1)}, ${fmt(y1)}) µm`;
+    return;
+  }
+  if (s.kind === "path") {
+    document.getElementById("hover").textContent =
+      `path ${s.id}${s.routed ? `  (routed for ${s.routed})` : ""}\nlayer   ${s.layer} / ${s.purpose}\nnet     ${s.net || "—"}\nwidth   ${fmt(s.width)} µm, ends ${s.end}\n` +
+      `points  ${s.points.map((p) => `(${fmt(p[0])}, ${fmt(p[1])})`).join(" → ")}`;
+    return;
+  }
+  document.getElementById("hover").textContent =
+    `${s.kind} ${s.id}\nlayer   ${s.layer} / ${s.purpose}\nnet     ${s.net || "—"}\nbox     (${fmt(x0)}, ${fmt(y0)}) – (${fmt(x1)}, ${fmt(y1)}) µm\n` +
+    `size    ${fmt(x1 - x0)} × ${fmt(y1 - y0)} µm`;
+}
+
+function renderRoute() {
+  const list = snap.connections || [], box = document.getElementById("route");
+  if (!list.length) { box.innerHTML = '<span class="muted">no connections to route</span>'; return; }
+  const badge = { routed: "ok", unrouted: "warn", stale: "err", broken: "err" };
+  box.innerHTML = list.map((c) => `<div><span class="badge ${badge[c.state]}">${esc(c.state)}</span> ` +
+    `<span class="mono">${esc(c.id)}</span> <span class="muted">${esc(c.net)} on ${esc(c.layer)}</span></div>`).join("") +
+    (list.some((c) => c.state !== "routed") ? '<div class="muted">Dashed lines: connections to route (<span class="mono">vdraw layout route</span>).</div>' : "");
+}
+function renderPanel() {
+  renderRoute();
+  renderComments();
+  const L = snap.layout;
+  document.getElementById("title").textContent = L.cell || design;
+  document.getElementById("subtitle").textContent = `${L.view || "layout"} · grid ${snap.grid ?? "?"} µm · revision ${L.revision ?? "—"}`;
+  const c = snap.check;
+  document.getElementById("check").innerHTML = !c ? '<span class="badge warn">no grid set</span>'
+    : c.status === "ok" ? '<span class="badge ok">ok</span>'
+    : `<span class="badge err">${c.issues.length} issue(s)</span><ul>${c.issues.map((i) =>
+        `<li><b>${esc(i.where)}</b>: ${esc(i.problem)} <span class="muted">— ${esc(i.fix)}</span></li>`).join("")}</ul>`;
+  const b = snap.build;
+  document.getElementById("build").innerHTML = !b ? '<span class="muted">not built yet</span>'
+    : `<span class="badge ${b.status === "verified" ? "ok" : "err"}">${esc(b.status)}</span> <span class="muted mono">${esc(b.at)}</span>` +
+      (b.compared ? `<div class="muted">read back and compared: ${Object.entries(b.compared).map(([k, v]) => `${v} ${k}`).join(", ")}</div>` : "") +
+      ((b.differences || []).length ? `<ul>${b.differences.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : "") +
+      (b.error ? `<div class="err">${esc(b.error)}</div>` : "") +
+      (snap.readback ? '<div class="muted">Dashed white outlines: what Virtuoso saved.</div>' : "");
+  renderLayers();
+}
+// Layer selection window, as Virtuoso's LSW: V shows or hides a layer, S lets the hover, the comment context and
+// selection see it; a click on the name toggles V. Counts are over the whole hierarchy.
+function renderLayers() {
+  const counts = {};
+  for (const s of shapes(true)) counts[s.layer] = (counts[s.layer] || 0) + 1;
+  const box = document.getElementById("layers");
+  box.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "lsw-head";
+  head.innerHTML = '<button data-all="v1">All V</button><button data-all="v0">No V</button>' +
+    '<button data-all="s1">All S</button><button data-all="s0">No S</button><span class="cols"><span>V</span><span>S</span></span>';
+  head.onclick = (e) => {
+    const k = e.target.dataset && e.target.dataset.all; if (!k) return;
+    for (const layer of Object.keys(counts)) (k[0] === "v" ? layerOn : layerSel)[layer] = k[1] === "1";
+    renderLayers(); draw();
+  };
+  box.appendChild(head);
+  for (const [layer, n] of Object.entries(counts)) {
+    const row = document.createElement("div");
+    row.className = "layer" + (layerOn[layer] === false ? " off" : "");
+    row.innerHTML = `<span class="sw" style="border-color:${colorOf(layer)};background:${colorOf(layer)}33"></span>${esc(layer)}` +
+      `<span class="n">${n}</span><span class="vs"><input type="checkbox" data-k="v" title="visible" ${layerOn[layer] === false ? "" : "checked"}>` +
+      `<input type="checkbox" data-k="s" title="selectable" ${layerSel[layer] === false ? "" : "checked"}></span>`;
+    row.onclick = (e) => {
+      const k = e.target.dataset && e.target.dataset.k;
+      if (k === "s") layerSel[layer] = e.target.checked;
+      else layerOn[layer] = k === "v" ? e.target.checked : layerOn[layer] === false;
+      if (scene) scene.lit = -1;
+      renderLayers(); draw();
+    };
+    box.appendChild(row);
+  }
+}
+
+async function load(refit) {
+  const version = params.get("version");  // a frozen designs/<CELL>/versions/<version>.layout.json
+  const response = await fetch(`/api/layout?design=${encodeURIComponent(design)}` +
+                               (version ? `&version=${encodeURIComponent(version)}` : "") +
+                               (params.get("checkpoint") ? `&checkpoint=${encodeURIComponent(params.get("checkpoint"))}` : ""), { cache: "no-store" });
+  const data = await response.json();
+  if (data.error) { document.getElementById("check").innerHTML = `<span class="badge err">${esc(data.error)}</span>`; return; }
+  snap = data;
+  configColors = data.colors || {};
+  if (ONLY.length) for (const item of shapes()) layerOn[item.layer] = ONLY.includes(item.layer);
+  renderPanel();
+  buildScene();
+  if (refit || !view) fit(); else render();
+}
+// ---- design browser (browser.js)
+const go = (name) => { if (name && name !== design) location.search = `?design=${encodeURIComponent(name)}${params.get("project") ? "&project=" + params.get("project") : ""}`; };
+const browser = DesignBrowser({
+  container: document.getElementById("stage"), indexUrl: "/api/layout-index", current: () => design, go,
+  onLoad: (data) => { configColors = { ...(data.colors || {}), ...configColors }; },
+  describe(c) {
+    const state = c.check !== "ok" || c.build === "failed" || c.build === "mismatch" ? "problem"
+      : c.build === "verified" ? "verified" : "unbuilt";
+    const when = c.built_at ? ` ${c.built_at.slice(4, 8).replace(/(..)(..)/, "$1-$2")}` : "";
+    return { state, tags: Object.keys(c.layers || {}), meta: `${c.shape_count} shape${c.shape_count === 1 ? "" : "s"}`,
+             status: `${c.check !== "ok" ? "check fails" : c.build || "not built"}${when}`,
+             bar: Object.entries(c.layers || {}).map(([l, n]) => [colorOf(l), n]) };
+  },
+  thumbnail(svgEl, c) {
+    if (!c.bbox) { el("text", { x: 80, y: 52, fill: "#9aa1ad", "font-size": 11, "text-anchor": "middle" }, svgEl).textContent = "empty"; return; }
+    const f = DesignBrowser.frame(c.bbox);
+    for (const [layer, a, b, c2, d] of c.shapes) {
+      const color = colorOf(layer);
+      el("rect", { x: f.x(a), y: f.y(d), width: Math.max((c2 - a) * f.k, 0.8), height: Math.max((d - b) * f.k, 0.8),
+                   fill: color, "fill-opacity": 0.3, stroke: color, "stroke-width": 0.8 }, svgEl);
+    }
+  },
+});
+document.getElementById("design-button").onclick = () => browser.toggle();
+document.getElementById("prev").onclick = () => browser.step(-1);
+document.getElementById("next").onclick = () => browser.step(1);
+
+async function loadTimeline() {
+  try {
+    const response = await fetch(`/api/checkpoints?kind=layout&design=${encodeURIComponent(design)}`);
+    if (!response.ok) return;
+    const data = await response.json(), select = document.getElementById('checkpoint');
+    select.replaceChildren(new Option('Live drawing', ''));
+    for (const c of [...data.checkpoints].reverse()) select.add(new Option(`${c.at} · ${c.note || c.status}`, 'checkpoint:' + c.id));
+    for (const [key, v] of Object.entries(data.versions.versions || {})) if (v.frozen) select.add(new Option(`Version ${key} · ${v.view}`, 'version:' + key));
+    select.value = params.get('checkpoint') ? 'checkpoint:' + params.get('checkpoint') : params.get('version') ? 'version:' + params.get('version') : '';
+    const current = data.checkpoints.find(c => c.id === params.get('checkpoint')) || (!params.get('version') ? data.checkpoints.at(-1) : null);
+    document.getElementById('checkpoint-note').textContent = current ? `${current.note || ''}${current.author ? ' · ' + current.author : ''}` : '';
+    select.onchange = () => {
+      const url = new URL(location.href); url.searchParams.delete('checkpoint'); url.searchParams.delete('version');
+      if (select.value) { const [kind,id] = select.value.split(':'); url.searchParams.set(kind,id); }
+      location.href = url;
+    };
+  } catch (error) { console.warn('Checkpoint timeline:', error); }
+}
+async function start() {
+  if (!design) design = ((await browser.load())[0] || {}).name;
+  document.getElementById("design-button").textContent = `${design ? DesignBrowser.shortName(design, 34) : "no layouts"} ▾`;
+  document.getElementById("design-button").title = `${design || ""}: browse designs (o or /)`;
+  if (params.get("browse") === "1") {  // open once; the URL loses ?browse so a reload or pick does not reopen it
+    await browser.open();
+    const url = new URL(location.href); url.searchParams.delete("browse"); history.replaceState(null, "", url);
+  }
+  if (!design) { document.getElementById("check").textContent = "No layouts in this project."; return; }
+  await load(true);
+  await loadTimeline();
+  if (STATIC) return;
+  const events = new EventSource(`/api/layout-events?design=${encodeURIComponent(design)}`);
+  events.onmessage = () => { load(false); loadTimeline(); };
+}
+
+
+// ---- review comments: a point (click) or a box (drag) in um, with the view, layers and shapes found there.
+let commentMode = false, commentDrag = null;
+let sketchMode = false, sketchDrag = null;
+const commentList = () => (snap && snap.comments) || [];
+function commentBox(c) { return c.target.box ? norm(c.target.box) : [c.target.point, c.target.point]; }
+function drawComments(s, ox, oy) {
+  ctx.save();
+  const sketches = commentList().filter(c => c.status === "open" && c.sketch).flatMap(c => c.sketch.strokes);
+  if (sketchDrag) sketches.push(sketchDrag);
+  ctx.strokeStyle = css("--note"); ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+  for (const stroke of sketches) {
+    ctx.beginPath();
+    stroke.forEach(([x, y], i) => { if (i) ctx.lineTo(ox + x * s, oy - y * s); else ctx.moveTo(ox + x * s, oy - y * s); });
+    ctx.stroke();
+  }
+  ctx.restore();
+  const marks = commentList().map((c) => ({ c, box: commentBox(c) }));
+  if (commentDrag && commentDrag.end) marks.push({ c: null, box: norm([commentDrag.start, commentDrag.end]) });
+  ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const { c, box } of marks) {
+    const color = !c || c.status === "open" ? css("--note") : css("--muted");
+    const [[x0, y0], [x1, y1]] = box, ax = ox + x0 * s, bx = ox + x1 * s, ay = oy - y1 * s, by = oy - y0 * s;
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    if (bx - ax > 2 || by - ay > 2) { ctx.setLineDash([6, 4]); ctx.strokeRect(ax, ay, bx - ax, by - ay); ctx.setLineDash([]); }
+    if (!c) continue;
+    ctx.beginPath(); ctx.arc(ax, ay, 9, 0, 2 * Math.PI); ctx.fillStyle = color; ctx.fill(); // badge at the top-left corner
+    ctx.fillStyle = "#111"; ctx.fillText(c.id.slice(1), ax, ay + 0.5);
+  }
+}
+function shapesAt(box) { // visible shapes touching the box: their layers and short names, topmost first
+  const [[x0, y0], [x1, y1]] = box, found = [], seen = new Set();
+  for (let i = scene.items.length - 1; i >= 0; i--) {
+    const it = scene.items[i], b = it.box;
+    if (layerOn[it.layer] === false || layerSel[it.layer] === false || b[1][0] < x0 || b[0][0] > x1 || b[1][1] < y0 || b[0][1] > y1) continue;
+    const name = it.kind === "instbox" ? `instance ${it.id}` : it.kind === "inst" ? `instance ${it.id} ${it.layer}` : it.kind === "cut" || it.kind === "via" ? `via ${it.id}`
+      : `${it.kind} ${it.id || ""} ${it.layer}`.replace(/\s+/g, " ").trim();
+    if (!seen.has(name)) { seen.add(name); found.push({ name, layer: it.layer }); }
+  }
+  return { layers: [...new Set(found.map((f) => f.layer))], shapes: found.slice(0, 40).map((f) => f.name) };
+}
+async function addComment(start, end) {
+  const g = snap.grid || 0.005, q = (v) => Math.round(Math.round(v / g) * g * 1e6) / 1e6;
+  const isBox = Math.abs(end[0] - start[0]) * view.scale > 4 || Math.abs(end[1] - start[1]) * view.scale > 4;
+  const target = isBox ? { box: norm([[q(start[0]), q(start[1])], [q(end[0]), q(end[1])]]) } : { point: [q(start[0]), q(start[1])] };
+  const where = commentBox({ target });
+  const pad = isBox ? 0 : 3 / view.scale; // a click looks 3 px around it
+  const found = shapesAt([[where[0][0] - pad, where[0][1] - pad], [where[1][0] + pad, where[1][1] + pad]]);
+  const text = window.prompt(`Comment at ${isBox ? "the box" : "this point"}` +
+    (found.layers.length ? ` (${found.layers.join(", ")})` : "") + ":", "");
+  if (!text) { draw(); return; }
+  const response = await fetch(`/api/layout-comments?design=${encodeURIComponent(design)}`, { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target, text, author: "reviewer", context: { view: snap.layout.view || "layout", ...found } }) });
+  const result = await response.json();
+  if (!result.ok) window.alert((result.error && result.error.message) || "comment not saved");
+  await load(false);
+}
+function zoomToBox(box) {
+  const [[x0, y0], [x1, y1]] = box, rect = board.getBoundingClientRect();
+  const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1);
+  view = { scale: Math.min(rect.width / (w * 3), rect.height / (h * 3)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  draw();
+}
+async function postComment(path, body) {
+  await fetch(`/api/layout-comments${path}?design=${encodeURIComponent(design)}`, { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  await load(false);
+}
+function renderComments() {
+  const list = commentList().slice().sort((a, b) => (a.status === "open" ? 0 : 1) - (b.status === "open" ? 0 : 1));
+  const open = list.filter((c) => c.status === "open").length, box = document.getElementById("comments");
+  document.getElementById("comments-count").textContent = open ? `${open} open` : "";
+  if (!list.length) { box.innerHTML = '<span class="muted">None. Press C (or Comment), then click a spot or drag a box.</span>'; return; }
+  box.replaceChildren();
+  for (const c of list) {
+    const div = document.createElement("div"), b = commentBox(c);
+    div.className = `comment ${c.status}`;
+    const where = c.target.box ? `box (${fmt(b[0][0])}, ${fmt(b[0][1])}) – (${fmt(b[1][0])}, ${fmt(b[1][1])})` : `point (${fmt(b[0][0])}, ${fmt(b[0][1])})`;
+    const ctxText = c.context ? `${c.context.view || ""}${(c.context.layers || []).length ? " · " + c.context.layers.join(", ") : ""}` : "";
+    div.innerHTML = `<div><b>${esc(c.id)}</b> <span class="muted">${esc(where)} µm</span></div>` +
+      (ctxText ? `<div class="muted">${esc(ctxText)}</div>` : "") + `<div>${esc(c.text)}</div>` +
+      (c.replies || []).map((r) => `<div class="muted">↳ ${esc(r.text)}</div>`).join("") +
+      (c.status === "resolved" ? `<div class="muted">✓ ${esc(c.resolution || "")} (${esc(c.resolved_by || "")})</div>` : "") +
+      `<div class="row"><button type="button" data-act="${c.status === "open" ? "resolve" : "reopen"}">${c.status === "open" ? "Resolve" : "Reopen"}</button></div>`;
+    div.addEventListener("click", (event) => {
+      const act = event.target.dataset && event.target.dataset.act;
+      if (act === "resolve") { const note = window.prompt("What was done?", ""); if (note !== null) postComment("/resolve", { id: c.id, note, author: "reviewer" }); }
+      else if (act === "reopen") postComment("/reopen", { id: c.id, text: window.prompt("Why reopen?", "") || "" });
+      else zoomToBox(b);
+    });
+    box.appendChild(div);
+  }
+}
+const commentButton = document.getElementById("comment-mode");
+const sketchButton = document.getElementById("sketch-mode");
+function setSketchMode(on) {
+  sketchMode = on; sketchDrag = null;
+  if (on) setCommentMode(false);
+  sketchButton.setAttribute("aria-pressed", String(on));
+  board.classList.toggle("commenting", on || commentMode); draw();
+}
+sketchButton.onclick = () => {
+  if (STATIC || !snap || !view) return;
+  setCommentMode(false);
+  window.SketchCanvas({host:document.getElementById("stage"), toPoint:at,
+    save:async ({text,strokes}) => {
+      const points=strokes.flat(), xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+      const box=[[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]];
+      const response=await fetch(`/api/layout-comments?design=${encodeURIComponent(design)}`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({target:{box},text,author:"reviewer",
+          context:{view:snap.layout.view || "layout",...shapesAt(box)},sketch:{units:"um",strokes}})});
+      const result=await response.json();
+      if(!response.ok || !result.ok) throw new Error(result.error?.message || `HTTP ${response.status}`);
+    }, onClose:saved=>{if(saved)load(false);}
+  });
+};
+function setCommentMode(on) {
+  if (on) { sketchMode = false; sketchDrag = null; sketchButton.setAttribute("aria-pressed", "false"); }
+  commentMode = on; commentDrag = null; commentButton.setAttribute("aria-pressed", String(on));
+  board.classList.toggle("commenting", on); draw();
+}
+commentButton.onclick = () => setCommentMode(!commentMode);
+
+// Pan, zoom, coordinates.
+let drag = null;
+board.addEventListener("pointercancel", () => { sketchDrag = null; commentDrag = null; drag = null; board.classList.remove("panning"); draw(); });
+const at = (e) => { const r = board.getBoundingClientRect(); return toLayout(e.clientX - r.left, e.clientY - r.top); };
+board.addEventListener("pointerdown", (e) => {
+  if (STATIC || !snap || !view) return;
+  board.setPointerCapture(e.pointerId);
+  if (sketchMode && e.button === 0) { sketchDrag = [at(e)]; return; }
+  if (commentMode && e.button === 0) { commentDrag = { start: at(e), end: null }; return; }
+  drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; board.classList.add("panning"); });
+board.addEventListener("pointerup", async (e) => {
+  if (sketchDrag) {
+    const stroke = sketchDrag; sketchDrag = null;
+    if (stroke.length > 1) {
+      const text = window.prompt("Instruction for this guidance sketch (not build geometry):", "");
+      if (text && text.trim()) {
+        const xs = stroke.map(p => p[0]), ys = stroke.map(p => p[1]);
+        const box = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+        const response = await fetch(`/api/layout-comments?design=${encodeURIComponent(design)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: { box }, text, author: "reviewer",
+            context: { view: snap.layout.view || "layout", ...shapesAt(box) },
+            sketch: { units: "um", strokes: [stroke] } }) });
+        const result = await response.json();
+        if (!result.ok) window.alert(result.error.message);
+        await load(false);
+      }
+    }
+    draw(); return;
+  }
+  if (commentDrag) { const d = commentDrag; commentDrag = null; addComment(d.start, d.end || d.start); return; }
+  drag = null; board.classList.remove("panning"); });
+board.addEventListener("pointerleave", () => { if (scene && scene.lit >= 0) { scene.lit = -1; draw(true); } });
+board.addEventListener("pointermove", (e) => {
+  if (!view) return;
+  if (sketchDrag) { sketchDrag.push(at(e)); draw(true); return; }
+  if (drag) { view.cx = drag.cx - (e.clientX - drag.x) / view.scale; view.cy = drag.cy + (e.clientY - drag.y) / view.scale; draw(true); }
+  if (commentDrag) { commentDrag.end = at(e); draw(true); }
+  const r = board.getBoundingClientRect(), [x, y] = toLayout(e.clientX - r.left, e.clientY - r.top), g = snap && snap.grid;
+  if (!drag && scene) {
+    const hit = scene.pick(x, y);
+    if (hit !== scene.lit) { scene.lit = hit; if (hit >= 0) showHover(scene.items[hit]); draw(true); }
+  }
+  const snapTo = (v) => g ? Math.round(v / g) * g : v;
+  document.getElementById("statusbar").textContent = `x ${fmt(snapTo(x))}  y ${fmt(snapTo(y))} µm`;
+});
+board.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = board.getBoundingClientRect(), [x, y] = toLayout(e.clientX - r.left, e.clientY - r.top), k = Math.exp(-e.deltaY * 0.0015);
+  view.scale *= k; view.cx = x - (x - view.cx) / k; view.cy = y - (y - view.cy) / k; draw(true);
+}, { passive: false });
+const toggle = (id, get, set) => { const b = document.getElementById(id);
+  b.onclick = () => { set(!get()); b.setAttribute("aria-pressed", String(get())); draw(); }; return b; };
+const gridButton = toggle("toggle-grid", () => showGrid, (v) => { showGrid = v; });
+const readbackButton = toggle("toggle-readback", () => showReadback, (v) => { showReadback = v; });
+const hierButton = document.getElementById("toggle-hier");
+function setTopOnly(on) { // Ctrl+F: top level only; Shift+F: instance contents
+  topOnly = on; hierButton.setAttribute("aria-pressed", String(!on));
+  hierButton.textContent = on ? "Hierarchy: top" : "Hierarchy: all";
+  if (!snap) return;
+  buildScene(); renderLayers(); draw();
+}
+hierButton.onclick = () => setTopOnly(!topOnly);
+setTopOnly(topOnly);
+document.getElementById("fit").onclick = fit;
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { setSketchMode(false); if (commentMode) setCommentMode(false); return browser.close(); }
+  if (browser.isOpen()) return;
+  if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) { e.preventDefault(); setTopOnly(true); return; }
+  if (e.shiftKey && e.key === "F") { e.preventDefault(); setTopOnly(false); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "o" || e.key === "/") { e.preventDefault(); browser.open(); }
+  else if (e.key === "[") browser.step(-1); else if (e.key === "]") browser.step(1);
+  else if (e.key === "f") fit(); else if (e.key === "g") gridButton.click(); else if (e.key === "r") readbackButton.click();
+  else if (e.key === "c") setCommentMode(!commentMode);
+});
+window.addEventListener("resize", () => draw());
+start();
+</script>
+</body>
+</html>

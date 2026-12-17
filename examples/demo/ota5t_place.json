@@ -1,0 +1,366 @@
+[
+ {
+  "op": "place",
+  "name": "M1",
+  "lib": "demo",
+  "cell": "nmos",
+  "orientation": "R0",
+  "terms": {
+   "d": "n1",
+   "g": "vinp",
+   "s": "tail",
+   "b": "gnd!"
+  },
+  "at": [
+   2.25,
+   0
+  ]
+ },
+ {
+  "op": "place",
+  "name": "M2",
+  "lib": "demo",
+  "cell": "nmos",
+  "orientation": "R0",
+  "terms": {
+   "d": "vout",
+   "g": "vinn",
+   "s": "tail",
+   "b": "gnd!"
+  },
+  "mirror_of": {
+   "of": "M1",
+   "about_x": 3.0
+  }
+ },
+ {
+  "op": "place",
+  "name": "M3",
+  "lib": "demo",
+  "cell": "pmos",
+  "orientation": "MY",
+  "terms": {
+   "d": "n1",
+   "g": "n1",
+   "s": "vdd",
+   "b": "vdd"
+  },
+  "near": {
+   "of": "M1",
+   "side": "above",
+   "gap": 0.5,
+   "align": {
+    "pin": "d",
+    "to": "M1.d"
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "M4",
+  "lib": "demo",
+  "cell": "pmos",
+  "orientation": "R0",
+  "terms": {
+   "d": "vout",
+   "g": "n1",
+   "s": "vdd",
+   "b": "vdd"
+  },
+  "mirror_of": {
+   "of": "M3",
+   "about_x": 3.0
+  }
+ },
+ {
+  "op": "place",
+  "name": "M5",
+  "lib": "demo",
+  "cell": "nmos",
+  "orientation": "R0",
+  "terms": {
+   "d": "tail",
+   "g": "ibias",
+   "s": "gnd!",
+   "b": "gnd!"
+  },
+  "near": {
+   "of": "M1",
+   "side": "below",
+   "gap": 1.0,
+   "align": {
+    "pin": "d",
+    "to": 3.0
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "M6",
+  "lib": "demo",
+  "cell": "nmos",
+  "orientation": "MY",
+  "terms": {
+   "d": "ibias",
+   "g": "ibias",
+   "s": "gnd!",
+   "b": "gnd!"
+  },
+  "near": {
+   "of": "M5",
+   "side": "left",
+   "gap": 1.5,
+   "align": {
+    "pin": "g",
+    "to": "M5.g"
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "IBIAS",
+  "lib": "demo",
+  "cell": "idc",
+  "orientation": "R0",
+  "terms": {
+   "PLUS": "vdd",
+   "MINUS": "ibias"
+  },
+  "params": {
+   "idc": "15u"
+  },
+  "near": {
+   "of": "M6",
+   "side": "above",
+   "gap": 1.0,
+   "align": {
+    "pin": "MINUS",
+    "to": "M6.d"
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "VINP",
+  "lib": "demo",
+  "cell": "vdc",
+  "orientation": "R0",
+  "terms": {
+   "PLUS": "vinp",
+   "MINUS": "gnd!"
+  },
+  "params": {
+   "vdc": "600.0m"
+  },
+  "near": {
+   "of": "M1",
+   "side": "left",
+   "gap": 0.25,
+   "align": {
+    "pin": "PLUS",
+    "to": "M1.g"
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "VINN",
+  "lib": "demo",
+  "cell": "vdc",
+  "orientation": "R0",
+  "terms": {
+   "PLUS": "vinn",
+   "MINUS": "gnd!"
+  },
+  "params": {
+   "vdc": "600.0m"
+  },
+  "near": {
+   "of": "M2",
+   "side": "right",
+   "gap": 0.25,
+   "align": {
+    "pin": "PLUS",
+    "to": "M2.g"
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "CL",
+  "lib": "demo",
+  "cell": "cap",
+  "orientation": "R0",
+  "terms": {
+   "PLUS": "vout",
+   "MINUS": "gnd!"
+  },
+  "params": {
+   "c": "1p"
+  },
+  "near": {
+   "of": "M4",
+   "side": "right",
+   "gap": 1.25,
+   "align": {
+    "pin": "PLUS",
+    "to": "M4.d"
+   }
+  }
+ },
+ {
+  "op": "place",
+  "name": "VDD",
+  "lib": "demo",
+  "cell": "vdc",
+  "orientation": "R0",
+  "terms": {
+   "PLUS": "vdd",
+   "MINUS": "gnd!"
+  },
+  "params": {
+   "vdc": "1.2"
+  },
+  "near": {
+   "of": "IBIAS",
+   "side": "left",
+   "gap": 0.75
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_VINP",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "VINP.MINUS",
+   "offset": [
+    0,
+    -0.375
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_VINN",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "VINN.MINUS",
+   "offset": [
+    0,
+    -0.375
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_CL",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "CL.MINUS",
+   "offset": [
+    0,
+    -0.375
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_VDD",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "VDD.MINUS",
+   "offset": [
+    0,
+    -0.375
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_B1",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "M1.b",
+   "offset": [
+    0.125,
+    -0.25
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_B2",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "M2.b",
+   "offset": [
+    -0.125,
+    -0.25
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_M5",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "M5.s",
+   "offset": [
+    0,
+    -0.375
+   ]
+  }
+ },
+ {
+  "op": "place",
+  "name": "G_M6",
+  "lib": "demo",
+  "cell": "gnd",
+  "terms": {
+   "gnd!": "gnd!"
+  },
+  "pin_at": {
+   "terminal": "gnd!",
+   "to": "M6.s",
+   "offset": [
+    0,
+    -0.375
+   ]
+  }
+ }
+]

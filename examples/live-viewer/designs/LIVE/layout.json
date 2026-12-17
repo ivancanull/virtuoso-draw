@@ -1,0 +1,77 @@
+{
+  "format": "virtuoso-draw-layout/1",
+  "cell": "LIVE",
+  "view": "layout",
+  "units": "um",
+  "revision": 1,
+  "instances": [
+    {
+      "name": "U1",
+      "master": "generic/BLOCK/layout",
+      "terms": {
+        "OUT": "OUT"
+      },
+      "placement": {
+        "xy": [
+          0,
+          0
+        ],
+        "orientation": "R0"
+      }
+    }
+  ],
+  "routing": {
+    "rects": [
+      {
+        "id": "rail",
+        "layer": "metal1",
+        "net": "GND",
+        "box": [
+          [
+            -1,
+            -3
+          ],
+          [
+            15,
+            -2
+          ]
+        ]
+      }
+    ],
+    "paths": [
+      {
+        "id": "signal",
+        "layer": "metal2",
+        "net": "OUT",
+        "width": 0.4,
+        "points": [
+          [
+            3.5,
+            1.5
+          ],
+          [
+            12,
+            1.5
+          ]
+        ]
+      }
+    ]
+  },
+  "pins": [
+    {
+      "net": "OUT",
+      "layer": "metal2",
+      "box": [
+        [
+          11.5,
+          1
+        ],
+        [
+          12.5,
+          2
+        ]
+      ],
+      "direction": "output"
+    }
+  ]
+}

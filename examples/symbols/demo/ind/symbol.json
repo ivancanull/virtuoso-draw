@@ -1,0 +1,200 @@
+{
+  "geometry": {
+    "bbox": [
+      [
+        -0.125,
+        -0.3984375
+      ],
+      [
+        0.125,
+        0.0234375
+      ]
+    ],
+    "labels": [
+      {
+        "text": "cdsName()",
+        "label_type": "ILLabel",
+        "layer": "annotate",
+        "purpose": "drawing7",
+        "xy": [
+          0.15625,
+          -0.1875
+        ],
+        "height": 0.0625,
+        "justify": "centerLeft",
+        "orientation": "R0"
+      }
+    ],
+    "pins": [
+      {
+        "terminal": "PLUS",
+        "center": [
+          0,
+          0
+        ],
+        "direction": "inputOutput",
+        "bbox": [
+          [
+            -0.0234375,
+            -0.0234375
+          ],
+          [
+            0.0234375,
+            0.0234375
+          ]
+        ],
+        "pin_count": 1
+      },
+      {
+        "terminal": "MINUS",
+        "center": [
+          0,
+          -0.375
+        ],
+        "direction": "inputOutput",
+        "bbox": [
+          [
+            -0.0234375,
+            -0.3984375
+          ],
+          [
+            0.0234375,
+            -0.3515625
+          ]
+        ],
+        "pin_count": 1
+      }
+    ],
+    "shapes": [
+      {
+        "type": "line",
+        "layer": "device",
+        "purpose": "drawing",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            -0.0625
+          ]
+        ]
+      },
+      {
+        "type": "line",
+        "layer": "device",
+        "purpose": "drawing",
+        "points": [
+          [
+            0,
+            -0.0625
+          ],
+          [
+            0.04,
+            -0.09375
+          ],
+          [
+            0.0,
+            -0.125
+          ],
+          [
+            0.04,
+            -0.15625
+          ],
+          [
+            0.0,
+            -0.1875
+          ],
+          [
+            0.04,
+            -0.21875
+          ],
+          [
+            0.0,
+            -0.25
+          ],
+          [
+            0.04,
+            -0.28125
+          ],
+          [
+            0.0,
+            -0.3125
+          ],
+          [
+            0,
+            -0.3125
+          ]
+        ]
+      },
+      {
+        "type": "line",
+        "layer": "device",
+        "purpose": "drawing",
+        "points": [
+          [
+            0,
+            -0.3125
+          ],
+          [
+            0,
+            -0.375
+          ]
+        ]
+      },
+      {
+        "type": "rect",
+        "layer": "pin",
+        "purpose": "drawing",
+        "bbox": [
+          [
+            -0.0234375,
+            -0.0234375
+          ],
+          [
+            0.0234375,
+            0.0234375
+          ]
+        ]
+      },
+      {
+        "type": "rect",
+        "layer": "pin",
+        "purpose": "drawing",
+        "bbox": [
+          [
+            -0.0234375,
+            -0.3984375
+          ],
+          [
+            0.0234375,
+            -0.3515625
+          ]
+        ]
+      },
+      {
+        "type": "rect",
+        "layer": "instance",
+        "purpose": "drawing",
+        "bbox": [
+          [
+            -0.125,
+            -0.375
+          ],
+          [
+            0.125,
+            0
+          ]
+        ]
+      }
+    ],
+    "text_displays": []
+  },
+  "source": {
+    "library": "demo",
+    "cell": "ind",
+    "view": "symbol"
+  },
+  "note": "self-drawn demo symbol (virtuoso-draw), not exported from Virtuoso"
+}

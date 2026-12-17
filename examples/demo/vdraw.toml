@@ -1,0 +1,28 @@
+# Offline demo project: draw, check and grade without Cadence.
+# The symbols are self-drawn (tools/make_demo_symbols.py); there is no [backend],
+# so Virtuoso commands (build, sim, import, setup) are refused.
+
+[project]
+library = "demo_vdraw"
+designs = "designs"
+symbols = "../symbols"
+evidence = "evidence"
+generic_library = "demo"      # res, cap, ind, vdc, idc and gnd come from demo/, not analogLib/
+
+[server]
+port = 8765
+
+[devices.nch]
+master = "demo/nmos"
+kind = "mos"
+terminals = ["d", "g", "s", "b"]
+
+[devices.pch]
+master = "demo/pmos"
+kind = "mos"
+terminals = ["d", "g", "s", "b"]
+
+[devices.npn]
+master = "demo/npn"
+kind = "bjt"
+terminals = ["c", "b", "e"]

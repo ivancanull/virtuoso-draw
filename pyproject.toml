@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "virtuoso-draw"
+version = "0.1.0"
+description = "Agents draw analog schematics with explicit placement and routing, checked and graded, then built exactly in Cadence Virtuoso through virtuoso-bridge"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["networkx>=3"]
+license = {text = "MIT"}
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+vdraw = "virtuoso_draw.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["virtuoso_draw*"]
+
+[tool.setuptools.package-data]
+virtuoso_draw = ["web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

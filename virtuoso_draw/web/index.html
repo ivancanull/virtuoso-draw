@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtuoso Draw</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #15171c;
+    --panel-line: #2a2e37;
+    --text: #e6e8ee;
+    --muted: #9aa1ad;
+    --device: #3ccf4e;
+    --pin: #ff4646;
+    --wire: #4f9dff;
+    --wire-label: #ffffff;
+    --annotate: #e8b84a;
+    --instname: #ffd84d;
+    --junction: #4f9dff;
+    --highlight: #ffee00;
+    --ok: #3ccf4e;
+    --warn: #e8b84a;
+    --err: #ff5a5a;
+  }
+  /* Light "paper" theme for documents and presentations: ?theme=light */
+  body.theme-light {
+    --bg: #ffffff; --panel: #f6f7f9; --panel-line: #d9dde3; --text: #1d2330; --muted: #5d6573;
+    --device: #1f7a3a; --pin: #c62828; --wire: #1565c0; --wire-label: #0d1b2a; --annotate: #8a6d1d;
+    --instname: #6b4f00; --junction: #1565c0; --highlight: #f5b400; --ok: #1f8a3d; --warn: #b7791f; --err: #c62828;
+    --code-bg: #eef0f3;
+  }
+  body.clean .file { display: none; }
+  body.theme-light #statusbar { background: #ffffffd0; color: var(--muted); border: 1px solid var(--panel-line); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #app { display: flex; height: 100%; }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #svg { width: 100%; height: 100%; display: block; cursor: default; user-select: none; touch-action: none; }
+  #svg.panning { cursor: grabbing; }
+  #svg.mode-wire, #svg.mode-label { cursor: crosshair; }
+  #toolbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  #toolbar > * { pointer-events: auto; }
+  #design-nav { display: flex; gap: 6px; }
+  #toolbar button { background: var(--panel); color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  #toolbar button:hover { border-color: var(--muted); }
+  #toolbar button[aria-pressed="true"] { border-color: var(--wire); color: var(--wire); }
+  #toolbar select { background: var(--panel); color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 6px; padding: 4px 6px; font: inherit; max-width: 260px; }
+  #toolbar .sep { width: 1px; background: var(--panel-line); margin: 2px 2px; }
+  #statusbar { position: absolute; left: 10px; bottom: 10px; color: var(--muted); font-size: 12px;
+    background: #000000b0; padding: 3px 8px; border-radius: 4px; pointer-events: none; }
+  #toast { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); max-width: 70%;
+    background: var(--panel); border: 1px solid var(--panel-line); border-radius: 6px; padding: 7px 12px;
+    font-size: 12px; display: none; }
+  #toast.err { border-color: var(--err); color: #ffd6d6; }
+  #toast.ok { border-color: var(--ok); }
+  body.no-panel #statusbar, body.no-panel #toast { display: none; }
+  #panel { width: 360px; flex: none; background: var(--panel); border-left: 1px solid var(--panel-line);
+    overflow-y: auto; overflow-x: hidden; padding: 14px 16px; }
+  body.no-panel #panel, body.no-panel #toolbar { display: none; }
+  h1 { font-size: 15px; margin: 0 0 2px; overflow-wrap: anywhere; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 18px 0 6px; }
+  .file { color: var(--muted); font-size: 11px; word-break: break-all; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-weight: 600; font-size: 12px; }
+  .badge.pass { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+  .badge.fail { background: color-mix(in srgb, var(--err) 20%, transparent); color: var(--err); }
+  .issue { padding: 4px 6px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .issue:hover { background: #ffffff10; }
+  .issue .sev { font-weight: 600; margin-right: 6px; }
+  .issue.error .sev { color: var(--err); }
+  .issue.warning .sev { color: var(--warn); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-all; }
+  pre { background: var(--code-bg, #0b0c0f); border: 1px solid var(--panel-line); border-radius: 6px; padding: 8px;
+    font-size: 11px; overflow-x: auto; white-space: pre; }
+  .muted { color: var(--muted); }
+  #error { position: absolute; bottom: 12px; left: 12px; right: 12px; background: #3a0d0d;
+    color: #ffd6d6; border: 1px solid var(--err); border-radius: 6px; padding: 8px 10px; display: none; }
+  /* SVG styling */
+  .shape { fill: none; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+  .layer-device { stroke: var(--device); }
+  .layer-pin { stroke: var(--pin); }
+  .layer-other { stroke: var(--annotate); }
+  .fill-solid.layer-device { fill: var(--device); }
+  .wire { stroke: var(--wire); stroke-width: 1.4; fill: none; vector-effect: non-scaling-stroke;
+    stroke-linecap: square; }
+  .wire.hl { stroke: var(--highlight); stroke-width: 3; }
+  .anchor { fill: none; stroke: var(--pin); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .anchor.open { fill: var(--pin); }
+  .junction { fill: var(--junction); }
+  .t-inst { fill: var(--instname); }
+  .t-pin { fill: var(--pin); }
+  .t-annot { fill: var(--annotate); }
+  .t-wire { fill: var(--wire-label); }
+  .t-wire.hl { fill: var(--highlight); }
+  .hit { fill: transparent; stroke: none; cursor: pointer; }
+  .inst.sel .shape { stroke: var(--highlight); }
+  .inst .hit { cursor: move; }
+  .wire.sel { stroke: var(--highlight); stroke-width: 2.5; }
+  .t-wire.sel { fill: var(--highlight); text-decoration: underline; }
+  .t-wire { cursor: pointer; }
+  .marquee { fill: #4f9dff18; stroke: var(--wire); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .marquee.crossing { stroke-dasharray: 4 3; fill: #3ccf4e14; stroke: var(--ok); }
+  .draft { stroke: var(--highlight); stroke-width: 1.5; fill: none; vector-effect: non-scaling-stroke; stroke-dasharray: 5 3; }
+  .cursor-dot { fill: var(--highlight); }
+  .snap-ring { fill: none; stroke: var(--highlight); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .preview .shape, .preview .wire { opacity: .85; }
+  .marker { fill: none; stroke: var(--err); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .comment-marker { cursor: pointer; }
+  .comment-marker circle { fill: var(--highlight); stroke: #00000080; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .comment-marker text { fill: #111; font-weight: 700; font-family: system-ui, sans-serif; }
+  .comment { border: 1px solid var(--panel-line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; cursor: pointer; }
+  .comment.open { border-left: 3px solid var(--highlight); }
+  .comment.resolved { opacity: .65; }
+  .comment.flash { outline: 2px solid var(--highlight); }
+  .row { display: flex; gap: 6px; margin-top: 4px; }
+  .row button, .history button { background: var(--panel); color: var(--text); border: 1px solid var(--panel-line);
+    border-radius: 5px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+  .row button:disabled { opacity: .45; cursor: default; }
+  .history input { width: 100%; }
+  .count { color: var(--highlight); text-transform: none; letter-spacing: 0; margin-left: 4px; }
+  .ref { font: 11px/1.5 ui-monospace, monospace; padding: 1px 6px; border-left: 3px solid transparent; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ref.ok { border-left-color: var(--ok); }
+  .ref.wrong { border-left-color: var(--warn); }
+  .ref.missing { border-left-color: var(--err); color: var(--muted); }
+  .ref.chosen, .ref:hover { background: #ffffff14; }
+  body.theme-light .ref.chosen, body.theme-light .ref:hover { background: #00000010; }
+  body.viewing-history #stage { box-shadow: inset 0 0 0 3px var(--highlight); }
+  #symbol-panel-wrap { display: none; }
+  body.symbol-mode #symbol-panel-wrap { display: block; }
+  body.symbol-mode #panel > *:not(h1):not(.file):not(#symbol-panel-wrap) { display: none; }
+  body.symbol-mode #toolbar [data-mode], body.symbol-mode #toolbar [data-cmd] { opacity: .35; pointer-events: none; }
+  .sym-pins { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  .sym-pins td, .sym-pins th { padding: 2px 4px; text-align: left; border-bottom: 1px solid var(--panel-line); }
+  .sym-pins select, #symbol-panel select, #symbol-panel input { background: var(--panel); color: var(--text);
+    border: 1px solid var(--panel-line); border-radius: 4px; font: inherit; font-size: 12px; }
+  .sym-pins button { background: var(--panel); color: var(--text); border: 1px solid var(--panel-line); border-radius: 4px;
+    padding: 0 6px; cursor: pointer; }
+</style>
+<link rel="stylesheet" href="browser.css">
+<link rel="stylesheet" href="sketch.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="toolbar">
+      <a href="/" style="color:var(--text);background:var(--panel);border:1px solid var(--panel-line);border-radius:6px;padding:5px 10px;text-decoration:none">Home</a>
+      <span id="design-nav" style="display:none">
+        <button id="design-prev" type="button" title="Previous design ([)">‹</button>
+        <button id="design-button" type="button" title="Browse designs (O)">…</button>
+        <button id="design-next" type="button" title="Next design (])">›</button>
+        <span class="sep"></span>
+      </span>
+      <button data-mode="select" type="button" title="Select and move (Esc)">Select</button>
+      <button data-mode="wire" type="button" title="Draw wire (W)">Wire</button>
+      <button data-mode="label" type="button" title="Net label (L)">Label</button>
+      <span class="sep"></span>
+      <button data-cmd="rotate" type="button" title="Rotate 90° (R)">Rotate</button>
+      <button data-cmd="mirror" type="button" title="Mirror left-right (M); Shift+M top-bottom">Mirror</button>
+      <button data-cmd="delete" type="button" title="Delete (Del)">Delete</button>
+      <button data-cmd="comment" type="button" title="Comment on the selection or a spot (C)">Comment</button>
+      <button data-mode="sketch" type="button" title="Drag guidance, then attach an instruction; never creates a wire">Sketch</button>
+      <span class="sep"></span>
+      <button data-cmd="undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
+      <button data-cmd="redo" type="button" title="Redo (Ctrl+Y)">Redo</button>
+      <span class="sep"></span>
+      <button id="fit" type="button" title="Fit (F)">Fit</button>
+      <button id="toggle-anchors" type="button" aria-pressed="true">Pins</button>
+      <button id="toggle-labels" type="button" aria-pressed="true">Labels</button>
+      <span class="sep"></span>
+      <button id="toggle-symbol" type="button" aria-pressed="false" title="Show the cell's symbol (Y); click again for the schematic">Symbol</button>
+    </div>
+    <div id="statusbar"></div>
+    <div id="toast" role="status"></div>
+    <div id="error"></div>
+  </div>
+  <aside id="panel">
+    <h1 id="title">Loading…</h1>
+    <div class="file" id="file"></div>
+    <div id="symbol-panel-wrap"><h2>Symbol</h2><div id="symbol-panel" class="muted">–</div></div>
+    <h2>Connectivity</h2>
+    <div id="status" class="muted">–</div>
+    <h2>History</h2>
+    <div class="history">
+      <input id="history-slider" type="range" min="0" max="0" value="0" title="Step through every saved state ( , and . )">
+      <div id="history-label" class="muted">–</div>
+      <div class="row"><button id="history-back" type="button" disabled>Back to current</button>
+        <button id="history-restore" type="button" disabled>Restore this state</button></div>
+    </div>
+    <h2>Review comments <span id="comments-count" class="count"></span></h2>
+    <div id="comments" class="muted">–</div>
+    <h2>Reference netlist</h2>
+    <div id="reference" class="muted">–</div>
+    <h2>Issues</h2>
+    <div id="issues" class="muted">–</div>
+    <h2>Selection</h2>
+    <div id="selection" class="muted">Click an instance or wire.</div>
+    <h2>Derived netlist</h2>
+    <pre id="netlist"></pre>
+  </aside>
+</div>
+<script src="geometry.js"></script>
+<script src="browser.js"></script>
+<script src="sketch.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

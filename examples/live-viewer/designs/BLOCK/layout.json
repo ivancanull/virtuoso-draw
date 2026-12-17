@@ -1,0 +1,43 @@
+{
+  "format": "virtuoso-draw-layout/1",
+  "cell": "BLOCK",
+  "view": "layout",
+  "units": "um",
+  "instances": [],
+  "routing": {
+    "rects": [
+      {
+        "id": "body",
+        "layer": "metal1",
+        "net": "OUT",
+        "box": [
+          [
+            0,
+            0
+          ],
+          [
+            4,
+            3
+          ]
+        ]
+      }
+    ]
+  },
+  "pins": [
+    {
+      "net": "OUT",
+      "layer": "metal1",
+      "box": [
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          2
+        ]
+      ],
+      "direction": "output"
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+[
+ {
+  "op": "connect_net",
+  "net": "vdd",
+  "trunk": {
+   "y": 1.375
+  }
+ },
+ {
+  "op": "connect_net",
+  "net": "tail",
+  "trunk": {
+   "y": -0.75
+  }
+ },
+ {
+  "op": "connect_net",
+  "net": "n1"
+ },
+ {
+  "op": "connect_net",
+  "net": "vout"
+ },
+ {
+  "op": "connect_net",
+  "net": "ibias"
+ },
+ {
+  "op": "connect_net",
+  "net": "vinp"
+ },
+ {
+  "op": "connect_net",
+  "net": "vinn"
+ },
+ {
+  "op": "connect",
+  "from": "VINP.MINUS",
+  "to": "G_VINP.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "VINN.MINUS",
+  "to": "G_VINN.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "CL.MINUS",
+  "to": "G_CL.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "VDD.MINUS",
+  "to": "G_VDD.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "M1.b",
+  "to": "G_B1.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "M2.b",
+  "to": "G_B2.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "M5.s",
+  "to": "G_M5.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "M5.b",
+  "to": "M5.s"
+ },
+ {
+  "op": "connect",
+  "from": "M6.s",
+  "to": "G_M6.gnd!"
+ },
+ {
+  "op": "connect",
+  "from": "M6.b",
+  "to": "M6.s"
+ }
+]
