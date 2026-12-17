@@ -14,7 +14,7 @@ command help before relying on a newer subcommand.
   from an open window.
 - For PCells, use the evaluated layout inventory captured for the explicit PDK
   parameters. It supplies the instance box, terminal pin figures, flattened
-  shapes, and layer-purpose pairs used by offline connectivity checks.
+  shapes, and layer-purpose pairs used for offline placement and routing.
 - When combining existing implemented modules, retain their named layout views
   as hierarchical instances unless the task requires flattening. Place and
   connect them at the parent level; preserve their internal geometry.
@@ -33,9 +33,9 @@ grid.
   vias. Review every length, bend, detour, or refusal receipt.
 - Use `vdraw layout ground DESIGN` only for declared ground-ring or mesh
   generators. Review density warnings and the generated shapes.
-- Run `vdraw layout open DESIGN` and inspect layer visibility, hierarchy,
-  connectivity overlays, readback overlays, and unresolved comments. An
-  offline pass does not establish electrical performance or signoff.
+- Use `vdraw layout open DESIGN` to inspect layers, hierarchy, readback
+  overlays and unresolved comments. An offline pass does not establish
+  connectivity, electrical performance or signoff.
 
 ## Align tiled ground across modules
 
@@ -81,17 +81,18 @@ DRC/LVS, and extracted electrical behavior require their own checks.
 
 ## Check and build
 
-1. Run `vdraw layout check DESIGN`. Resolve unsupported sections, off-grid
-   geometry, stale routes, opens, and shorts before live work.
+1. Run `vdraw layout check DESIGN`. Resolve unsupported geometry, grid errors
+   and stale routes before building. Review `constraints_declared_not_checked`
+   and identify which constraints need a separate check.
 2. Run `vdraw layout build DESIGN`. The builder creates the explicit view and
    reads it back. Accept the build only when every saved instance, shape, via,
    pin, layer-purpose pair, and placement equals the plan on the technology
    grid.
 3. Preserve the exact build run and any failed attempt. A rebuild may replace
    only the same design-owned cell/view according to the project policy.
-4. Run the project's explicit DRC/LVS workflow against that exact cell/view.
-   Calibre is the physical-rule and schematic-equivalence authority; the vdraw
-   checker is not.
+4. For signoff, use the project's DRC and LVS workflows. Bind the DRC report
+   to the exact layout view and the LVS report to both layout and schematic.
+   Report checks outside the requested scope as unverified.
 
 Report the design and target cell/view, layout-check status, verified readback
 result, source schematic identity, and DRC/LVS verdict when those stages were
@@ -100,59 +101,30 @@ the view identity to hide it.
 
 ## Redesign a structure under floorplan constraints
 
-Use this when a passive or routing structure (an inductor loop, a line, a feed)
-must be redrawn inside an existing floorplan and then tuned, by an agent or by
-hand, through build-and-extract iterations. First worked example: an
-inductor-loop task in a private design workspace.
+When tuning a passive or routed structure within a fixed floorplan, choose the
+following steps according to the project's constraints and measurement goal.
 
 1. **Measure the structure where it will be used.** Before redrawing, extract
    the structure together with its connecting metal in the parent. The value to
    tune is the one between the device contacts that use it, not the isolated
    cell's value. Feed wires can add as much as the structure itself.
-2. **Pin the anchors.** Fix what the floorplan decides: the end points (device
-   pads or landings), the layer stack, the ground lattice, the side that faces
-   the devices. Derive each anchor from saved geometry and a named rule. Do not
-   take it from screen positions.
-3. **Choose a few free parameters.** Two or three is typical. Give each a
-   range and a step, and say what it costs, for example extent in the
-   direction that sets the parent's size. Exclude regions that are needed for
-   other routes, and write down why.
-4. **Write each constraint as an inequality on the parameters**, in one
-   machine-readable file: module keepouts with clearances, ground margins
-   inside the envelope, minimum width and spacing between different nets,
-   placement of LVS split devices, the grid, enclosure or topology conditions,
-   and current density. Each entry names its basis: PDK rule, floorplan, or a
-   user decision. A constraint without a value is declared and reported as
-   unchecked, never silently skipped.
-5. **Give the structure its own cell view** when it is extracted or modeled on
-   its own, such as an inductor for EM extraction. Each candidate is a new
-   layout version of that cell, holding the structure, its landings and pins,
-   any LVS split device and the ground under it. Put the cell origin on the
-   parent's ground lattice. The parent instantiates it and keeps only what the
-   cell does not supply, with total ground coverage unchanged and no duplicate
-   tiles. vdraw keys layout inventories by cell, not view, so capture the new
-   view's inventory from its verified readback before the parent uses it.
-6. **Separate the generator from the checker.** A deterministic generator turns
-   parameters into the layout data and changes only the structure's own
-   shapes. The checker prints every constraint with its margin, and the
-   generator refuses to write an infeasible point. Then `vdraw layout check`
-   must pass. The checker does not replace DRC: corner and notch rules remain
-   Calibre's.
-7. **Freeze the protocol.** The constraint file, the extraction settings
-   (process file, ports, mesh, sweep) and the metric formula are fixed for the
-   loop. Widening a range or changing one of these is a new protocol and needs
-   the user's OK.
-8. **Run each candidate the same way.** Write a record with the parameters,
-   the prediction with an interval and the reason before anything runs. Then:
-   check, apply, offline layout check, show the canvas and a figure, build
-   into one probe view that is replaced each time, compare the readback,
-   DRC/LVS, extract, compute the metric, decide, and add one ledger line.
-   Failed runs stay as evidence.
-9. **Stop and report** on an identity, readback or port mismatch; on two
-   prediction misses in a row (the local slopes are wrong); on the candidate
-   budget; or when no feasible point reaches the target. The accepted candidate
-   becomes a named layout version; probes do not.
+2. **Identify fixed geometry.** Derive landing positions, layer choices,
+   clearances and any ground lattice from saved geometry and applicable
+   rules. Mark the regions that other routes occupy.
+3. **Choose parameters.** Record ranges, steps and the constraints that
+   affect them. Distinguish process rules from floorplan and user decisions.
+   For generated layouts, check feasibility independently and report the
+   margin to each limit. Flag any constraints that remain unchecked.
+4. **Choose the extraction boundary.** A separate cell view can help when
+   extracting a structure on its own. Include its landings, pins and local
+   ground. Avoid duplicating those shapes in the parent. Refresh the
+   inventory for the exact view after verifying its readback.
+5. **Compare candidates consistently.** Record the geometry, ports, process
+   settings, mesh, sweep and metric definition used for each comparison.
+   If the setup changes, identify the change before comparing results.
+   Preserve failed attempts. Exclude a result from the comparison if its
+   target, readback or port mapping cannot be verified.
 
-Show a constraint map with each candidate: keepouts, allowed parameter bands,
-binding constraints and the current geometry. The reviewer can then see why a
-point is feasible, not only that it is.
+The project determines the candidate budget and stopping criteria. A
+constraint map can help reviewers see the keepouts, available space and
+limits that determined the chosen geometry.

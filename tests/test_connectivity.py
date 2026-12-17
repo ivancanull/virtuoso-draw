@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import re
-
-import pytest
 
 from virtuoso_draw.connectivity import compare_with_declared, derive_netlist
 from virtuoso_draw.geometry import ORIENTATIONS, transform_point
@@ -121,17 +118,6 @@ def test_mismatch_is_reported() -> None:
     result = compare_with_declared(c, derive_netlist(c, SYMBOLS))
     assert result["status"] == "fail"
     assert result["mismatches"][0]["derived"] == "c"
-
-
-@pytest.mark.skipif(not (ROOT / "work/x8/circuit.json").exists(), reason="local PDK fixture not present")
-def test_real_x8_testbench_matches_declared_terms() -> None:
-    from virtuoso_draw.geometry import load_symbols
-
-    c = json.loads((ROOT / "work/x8/circuit.json").read_text(encoding="utf-8"))
-    derived = derive_netlist(c, load_symbols(ROOT / "work/x8/symbols", c["instances"]))
-    result = compare_with_declared(c, derived)
-    assert (result["status"], result["matched"]) == ("pass", 61)
-    assert not [i for i in derived["issues"] if i["severity"] == "error"]
 
 
 def test_top_level_pin_on_the_wrong_net_fails_the_check() -> None:

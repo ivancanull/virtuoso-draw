@@ -14,10 +14,9 @@ Usage: [README.md](README.md),
   server, browser editor in `web/`).
 - `bin/vdraw`: run from a checkout without installing.
 - `skills/virtuoso-draw/`: the agent skill shipped with the tool.
-- `examples/`, `designs/`, `work/`: demo and scratch designs.
+- `examples/` contains synthetic demos. Use ignored `work/` for local scratch work.
 - `tools/`: browser check, capture, release export, stress and validation.
-- `docs/`: architecture, decisions (append-only), development plan, layout
-  format, usage.
+- `docs/` covers architecture, layout format and usage.
 
 ## Commands
 
@@ -34,8 +33,13 @@ Bridge Python (`/path/to/virtuoso-bridge/.venv/bin/python`).
 
 - The orientation tables in `virtuoso_draw/geometry.py` and
   `virtuoso_draw/web/geometry.js` must stay identical; a test checks this.
-- Record a design decision in [docs/decisions.md](docs/decisions.md): append a
-  dated entry, never rewrite an old one.
-- Exported PDK symbols and evidence are PDK-derived: keep them in the design
-  project, never in this repository.
+- Public tests and examples use synthetic data and run without private fixtures.
+  Keep PDK-dependent tests, symbols, netlists, measurements and project details
+  in the local design workspace. Review the actual files going into each commit.
+- Document tool behavior and its limits. Keep personal preferences, project
+  recipes and internal decision logs local. Explain any required step by the
+  operation that depends on it.
+- Bound temporary output and clean up scratch files created by the current
+  invocation. Preserve user files and evidence. Avoid duplicating snapshots
+  when an edit made no change.
 - analog-canvas (AGPL) is a reference only; copy no code from it.

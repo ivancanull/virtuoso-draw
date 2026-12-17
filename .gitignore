@@ -1,4 +1,7 @@
 work/
+# Internal notes can contain private design history.
+/docs/decisions.md
+/docs/development-plan.md
 __pycache__/
 *.pyc
 .pytest_cache/
